@@ -26,16 +26,22 @@ function renderCamera(p) {
   const tx = target.left + target.width / 2;
   const ty = target.top + target.height / 2;
   const scale = 1 + (target.width / source.width - 1) * p;
+  // Pan the camera toward the clicked opening, keeping the card locked to the wall.
   const x = sx + (tx - sx) * p;
   const y = sy + (ty - sy) * p;
+  // The original CSS transform may already translate the scene by -50%.
+  // Compose in screen space, after that translation, around its visible center.
   const ox = sceneRect.left + sceneRect.width / 2;
   const oy = sceneRect.top + sceneRect.height / 2;
   const dx = x - ox - (sx - ox) * scale;
   const dy = y - oy - (sy - oy) * scale;
-  scene.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ') ' + base;
+  scene.style.transform = 'translate(' + dx + 'px,' + dy + 'px) ' + base + ' scale(' + scale + ')';
+  // Keep the original card in the scene until the matching close-up takes over.
   niche.style.transform = 'translate(' + (x - tx) + 'px,' + (y - ty) + 'px) scale(' + (source.width / target.width * scale) + ')';
-  darkness.style.opacity = String(p);
-  niche.style.setProperty('--niche-opacity', String(p));
+  const blend = p * p * (3 - 2 * p);
+  darkness.style.opacity = String(blend);
+  niche.style.opacity = String(blend);
+  niche.style.setProperty('--niche-opacity', '1');
 }
 
 function animateCamera(to, duration, done) {
@@ -73,7 +79,6 @@ function openProduct(slot, index) {
   niche.style.transformOrigin = (target.left + target.width / 2 - bounds.left) + 'px ' + (target.top + target.height / 2 - bounds.top) + 'px';
   camera = {source, target, scene, base, sceneRect, originalTransform: scene.style.transform};
   renderCamera(0);
-  slot.classList.add('product-source');
   product.classList.add('ready');
   animateCamera(1, zoomDuration, () => {
     product.classList.add('arrived');
@@ -107,6 +112,7 @@ product.addEventListener('close', () => {
   camera = null;
   progress = 0;
   niche.style.transform = '';
+  niche.style.opacity = '';
   niche.style.removeProperty('--niche-opacity');
   darkness.style.opacity = '0';
   product.classList.remove('ready', 'arrived', 'leaving');
