@@ -172,3 +172,17 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   .slot img, .focus-niche::before, #product .product-info { transform: none !important; }
 }
+
+/* The camera is driven by JavaScript, not OS-dependent CSS transition settings. */
+.scene { transform-origin: center center; }
+#product .focus-niche { will-change: transform; }
+#product .product-darkness { will-change: opacity; }
+#product.ready .focus-niche::before {
+  opacity: var(--niche-opacity, 0);
+  transition: none;
+}
+#product .product-info, #product .close { pointer-events: none; }
+#product.arrived .product-info, #product.arrived .close { pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) {
+  #product .focus-niche { transition: none; }
+}
