@@ -5,7 +5,9 @@ const niche = product.querySelector('.focus-niche');
 const productCard = niche.querySelector('img');
 const productInfo = product.querySelector('.product-info');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const zoomEasing = 'cubic-bezier(.35, 0, .2, 1)';
+const zoomEasing = 'cubic-bezier(.45, 0, .2, 1)';
+const zoomDuration = 1500;
+const closeDuration = 1000;
 let count = 0;
 let activeSlot = null;
 let closing = false;
@@ -32,16 +34,21 @@ function openProduct(slot, index) {
   slot.classList.add('product-source');
 
   if (reducedMotion.matches) {
-    product.classList.add('ready');
+    product.classList.add('ready', 'arrived');
     return;
   }
 
   const target = productCard.getBoundingClientRect();
-  zoom = productCard.animate(
+  zoom = niche.animate(
     [{ transform: cardTransform(source, target) }, { transform: 'none' }],
-    { duration: 760, easing: zoomEasing }
+    { duration: zoomDuration, easing: zoomEasing }
   );
-  zoom.onfinish = () => { productInfo.inert = false; };
+  zoom.onfinish = () => {
+    if (!closing && product.open) {
+      product.classList.add('arrived');
+      productInfo.inert = false;
+    }
+  };
   // Commit the starting backdrop opacity before fading it in.
   getComputedStyle(product, '::backdrop').backgroundColor;
   product.classList.add('ready');
@@ -52,7 +59,7 @@ function closeProduct() {
 
   closing = true;
   productInfo.inert = true;
-  product.classList.remove('ready');
+  product.classList.remove('ready', 'arrived');
   product.classList.add('leaving');
   if (reducedMotion.matches) {
     product.close();
@@ -63,9 +70,9 @@ function closeProduct() {
   zoom?.cancel();
   const target = productCard.getBoundingClientRect();
   const source = activeSlot.querySelector('img').getBoundingClientRect();
-  zoom = productCard.animate(
+  zoom = niche.animate(
     [{ transform: cardTransform(current, target) }, { transform: cardTransform(source, target) }],
-    { duration: 650, easing: zoomEasing, fill: 'forwards' }
+    { duration: closeDuration, easing: zoomEasing, fill: 'forwards' }
   );
   zoom.onfinish = () => product.close();
 }
@@ -83,7 +90,7 @@ product.addEventListener('cancel',e=>{e.preventDefault();closeProduct();});
 product.addEventListener('close', () => {
   zoom?.cancel();
   zoom = null;
-  product.classList.remove('ready', 'leaving');
+  product.classList.remove('ready', 'arrived', 'leaving');
   document.body.classList.remove('product-open');
   activeSlot?.classList.remove('product-source');
   activeSlot?.focus({ preventScroll: true });
