@@ -17,6 +17,12 @@ const darkness = document.createElement('div');
 darkness.className = 'product-darkness';
 darkness.setAttribute('aria-hidden', 'true');
 product.prepend(darkness);
+// A soft rectangular opening in the black overlay reveals the actual wall and card.
+// No replacement photograph is rendered during or after the camera movement.
+darkness.style.background = 'transparent';
+darkness.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="display:block;position:absolute;inset:0" aria-hidden="true"><defs><filter id="vault-edge-softness" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="20"/></filter><mask id="vault-camera-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%" style="mask-type:luminance"><rect width="100%" height="100%" fill="white"/><rect class="camera-opening" fill="black" filter="url(#vault-edge-softness)"/></mask></defs><rect width="100%" height="100%" fill="black" mask="url(#vault-camera-mask)"/></svg>`;
+const cameraOpening = darkness.querySelector('.camera-opening');
+const cameraBlur = darkness.querySelector('feGaussianBlur');
 
 function renderCamera(p) {
   progress = p;
@@ -33,15 +39,30 @@ function renderCamera(p) {
   // Compose in screen space, after that translation, around its visible center.
   const ox = sceneRect.left + sceneRect.width / 2;
   const oy = sceneRect.top + sceneRect.height / 2;
-  const dx = x - ox - (sx - ox) * scale;
-  const dy = y - oy - (sy - oy) * scale;
+  const desiredX = x - ox - (sx - ox) * scale;
+  const desiredY = y - oy - (sy - oy) * scale;
+  // Limit the pan to the scaled image bounds, so an outer card cannot expose an empty strip.
+  const halfW = sceneRect.width * scale / 2;
+  const halfH = sceneRect.height * scale / 2;
+  const clamp = (v, min, max) => min <= max ? Math.min(max, Math.max(min, v)) : v;
+  const dx = clamp(desiredX, camera.viewport.right - ox - halfW, camera.viewport.left - ox + halfW);
+  const dy = clamp(desiredY, camera.viewport.bottom - oy - halfH, camera.viewport.top - oy + halfH);
   scene.style.transform = 'translate(' + dx + 'px,' + dy + 'px) ' + base + ' scale(' + scale + ')';
-  // Keep the original card in the scene until the matching close-up takes over.
-  niche.style.transform = 'translate(' + (x - tx) + 'px,' + (y - ty) + 'px) scale(' + (source.width / target.width * scale) + ')';
-  const blend = p * p * (3 - 2 * p);
-  darkness.style.opacity = String(blend);
-  niche.style.opacity = String(blend);
-  niche.style.setProperty('--niche-opacity', '1');
+
+  // Follow the real card in screen space, including any correction from the camera bounds.
+  const cx = ox + (sx - ox) * scale + dx;
+  const cy = oy + (sy - oy) * scale + dy;
+  const w = source.width * scale;
+  const h = source.height * scale;
+  const holeW = w * 1.85;
+  const holeH = h * 1.48;
+  cameraOpening.setAttribute('x', String(cx - holeW / 2));
+  cameraOpening.setAttribute('y', String(cy - holeH / 2));
+  cameraOpening.setAttribute('width', String(holeW));
+  cameraOpening.setAttribute('height', String(holeH));
+  cameraBlur.setAttribute('stdDeviation', String(Math.max(8, w * .13)));
+  darkness.style.opacity = String(p * p * (3 - 2 * p));
+  niche.style.visibility = 'hidden';
 }
 
 function animateCamera(to, duration, done) {
@@ -61,7 +82,15 @@ function animateCamera(to, duration, done) {
 
 function openProduct(slot, index) {
   if (product.open || activeSlot) return;
-  const source = slot.querySelector('img').getBoundingClientRect();
+  const sourceImage = slot.querySelector('img');
+  const source = sourceImage.getBoundingClientRect();
+  const sourceStyle = getComputedStyle(sourceImage);
+  const imageTransform = sourceStyle.transform;
+  const imageFilter = sourceStyle.filter;
+  const savedImageStyle = sourceImage.getAttribute('style');
+  sourceImage.style.transition = 'none';
+  sourceImage.style.transform = imageTransform;
+  sourceImage.style.filter = imageFilter;
   const scene = document.querySelector('.scene');
   const sceneRect = scene.getBoundingClientRect();
   const computed = getComputedStyle(scene).transform;
@@ -69,7 +98,7 @@ function openProduct(slot, index) {
   activeSlot = slot;
   product.querySelector('.feedback').textContent = '';
   product.classList.toggle('details-left', source.left + source.width / 2 > innerWidth / 2);
-  niche.style.setProperty('--niche-image', 'url("' + embeddedNiches[index] + '")');
+  niche.style.visibility = 'hidden';
   productInfo.inert = true;
   document.body.classList.add('product-open');
   product.showModal();
@@ -77,7 +106,9 @@ function openProduct(slot, index) {
   const target = productCard.getBoundingClientRect();
   const bounds = niche.getBoundingClientRect();
   niche.style.transformOrigin = (target.left + target.width / 2 - bounds.left) + 'px ' + (target.top + target.height / 2 - bounds.top) + 'px';
-  camera = {source, target, scene, base, sceneRect, originalTransform: scene.style.transform};
+  const heroRect = scene.closest('.hero').getBoundingClientRect();
+  const viewport = {left: Math.max(0, heroRect.left), top: Math.max(0, heroRect.top), right: Math.min(document.documentElement.clientWidth, heroRect.right), bottom: Math.min(innerHeight, heroRect.bottom)};
+  camera = {source, target, scene, base, sceneRect, viewport, sourceImage, savedImageStyle, originalTransform: scene.style.transform};
   renderCamera(0);
   product.classList.add('ready');
   animateCamera(1, zoomDuration, () => {
@@ -108,11 +139,16 @@ product.addEventListener('cancel',e=>{e.preventDefault();closeProduct();});
 product.addEventListener('close', () => {
   cancelAnimationFrame(frame);
   frame = 0;
-  if (camera) camera.scene.style.transform = camera.originalTransform;
+  if (camera) {
+    camera.scene.style.transform = camera.originalTransform;
+    if (camera.savedImageStyle === null) camera.sourceImage.removeAttribute('style');
+    else camera.sourceImage.setAttribute('style', camera.savedImageStyle);
+  }
   camera = null;
   progress = 0;
   niche.style.transform = '';
   niche.style.opacity = '';
+  niche.style.visibility = '';
   niche.style.removeProperty('--niche-opacity');
   darkness.style.opacity = '0';
   product.classList.remove('ready', 'arrived', 'leaving');
