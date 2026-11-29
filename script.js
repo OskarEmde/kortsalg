@@ -4,9 +4,10 @@ const panel = document.querySelector('#panel');
 const niche = product.querySelector('.focus-niche');
 const productCard = niche.querySelector('img');
 const productInfo = product.querySelector('.product-info');
+const heroIntro = document.querySelector('.hero .intro');
 // Cinematic camera transition: one frame loop controls the entire scene.
-const zoomDuration = 2100;
-const closeDuration = 1500;
+const zoomDuration = 1900;
+const closeDuration = 1300;
 let count = 0;
 let activeSlot = null;
 let closing = false;
@@ -55,13 +56,18 @@ function renderCamera(p) {
   const w = source.width * scale;
   const h = source.height * scale;
   const holeW = w * 1.85;
-  const holeH = h * 1.48;
+  // Extend the clear opening upward to reveal the original arch and lamp.
+  const holeTop = cy - h * 1.05;
+  const holeBottom = cy + h * .74;
+  const holeH = holeBottom - holeTop;
   cameraOpening.setAttribute('x', String(cx - holeW / 2));
-  cameraOpening.setAttribute('y', String(cy - holeH / 2));
+  cameraOpening.setAttribute('y', String(holeTop));
   cameraOpening.setAttribute('width', String(holeW));
   cameraOpening.setAttribute('height', String(holeH));
   cameraBlur.setAttribute('stdDeviation', String(Math.max(8, w * .13)));
-  darkness.style.opacity = String(p * p * (3 - 2 * p));
+  const fadeProgress = p * p * (3 - 2 * p);
+  darkness.style.opacity = String(fadeProgress);
+  if (heroIntro) heroIntro.style.opacity = String(1 - fadeProgress);
   niche.style.visibility = 'hidden';
 }
 
@@ -151,6 +157,7 @@ product.addEventListener('close', () => {
   niche.style.visibility = '';
   niche.style.removeProperty('--niche-opacity');
   darkness.style.opacity = '0';
+  if (heroIntro) heroIntro.style.removeProperty('opacity');
   product.classList.remove('ready', 'arrived', 'leaving');
   document.body.classList.remove('product-open');
   activeSlot?.classList.remove('product-source');
