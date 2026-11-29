@@ -5,13 +5,26 @@ const niche = product.querySelector('.focus-niche');
 const productCard = niche.querySelector('img');
 const productInfo = product.querySelector('.product-info');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const zoomEasing = 'cubic-bezier(.45, 0, .2, 1)';
-const zoomDuration = 1500;
+const zoomEasing = 'cubic-bezier(.42, 0, .26, 1)';
+const zoomDuration = 1900;
 const closeDuration = 1000;
 let count = 0;
 let activeSlot = null;
 let closing = false;
 let zoom = null;
+let fade = null;
+const darkness = document.createElement('div');
+darkness.className = 'product-darkness';
+darkness.setAttribute('aria-hidden', 'true');
+product.prepend(darkness);
+
+function animateDarkness(from, to, duration) {
+  fade?.cancel();
+  fade = darkness.animate([{ opacity: from }, { opacity: to }], {
+    duration, easing: zoomEasing, fill: 'both'
+  });
+  fade.startTime = zoom.startTime ?? document.timeline.currentTime;
+}
 
 function cardTransform(from, to) {
   const x = from.left + from.width / 2 - to.left - to.width / 2;
@@ -35,10 +48,13 @@ function openProduct(slot, index) {
 
   if (reducedMotion.matches) {
     product.classList.add('ready', 'arrived');
+    darkness.style.opacity = '1';
     return;
   }
 
   const target = productCard.getBoundingClientRect();
+  const bounds = niche.getBoundingClientRect();
+  niche.style.transformOrigin = `${target.left + target.width / 2 - bounds.left}px ${target.top + target.height / 2 - bounds.top}px`;
   zoom = niche.animate(
     [{ transform: cardTransform(source, target) }, { transform: 'none' }],
     { duration: zoomDuration, easing: zoomEasing }
@@ -49,8 +65,9 @@ function openProduct(slot, index) {
       productInfo.inert = false;
     }
   };
-  // Commit the starting backdrop opacity before fading it in.
-  getComputedStyle(product, '::backdrop').backgroundColor;
+  const start = document.timeline.currentTime;
+  zoom.startTime = start;
+  animateDarkness(0, 1, zoomDuration);
   product.classList.add('ready');
 }
 
@@ -67,6 +84,7 @@ function closeProduct() {
   }
 
   const current = productCard.getBoundingClientRect();
+  const currentDarkness = Number(getComputedStyle(darkness).opacity);
   zoom?.cancel();
   const target = productCard.getBoundingClientRect();
   const source = activeSlot.querySelector('img').getBoundingClientRect();
@@ -74,6 +92,8 @@ function closeProduct() {
     [{ transform: cardTransform(current, target) }, { transform: cardTransform(source, target) }],
     { duration: closeDuration, easing: zoomEasing, fill: 'forwards' }
   );
+  zoom.startTime = document.timeline.currentTime;
+  animateDarkness(currentDarkness, 0, closeDuration);
   zoom.onfinish = () => product.close();
 }
 
@@ -90,6 +110,9 @@ product.addEventListener('cancel',e=>{e.preventDefault();closeProduct();});
 product.addEventListener('close', () => {
   zoom?.cancel();
   zoom = null;
+  fade?.cancel();
+  fade = null;
+  darkness.style.opacity = '0';
   product.classList.remove('ready', 'arrived', 'leaving');
   document.body.classList.remove('product-open');
   activeSlot?.classList.remove('product-source');
