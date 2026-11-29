@@ -71,12 +71,12 @@ html { scrollbar-gutter: stable; }
 }
 
 #product::backdrop {
-  background: #08060400;
-  backdrop-filter: blur(0);
-  transition: background 650ms ease, backdrop-filter 650ms ease;
+  background: rgba(0, 0, 0, 0);
+  transition: background 1500ms cubic-bezier(.45, 0, .2, 1);
 }
 
-#product.ready::backdrop { background: #080604df; backdrop-filter: blur(10px); }
+#product.ready::backdrop { background: #000; }
+#product.leaving::backdrop { transition-duration: 1000ms; }
 
 #product .product-layout {
   min-height: 100%;
@@ -95,6 +95,7 @@ html { scrollbar-gutter: stable; }
   position: relative;
   width: min(100%, 46svh);
   aspect-ratio: .607;
+  transform-origin: 50% 51.46%;
   display: grid;
   place-items: center;
 }
@@ -104,10 +105,10 @@ html { scrollbar-gutter: stable; }
   position: absolute;
   inset: 0;
   background: var(--niche-image) center / 100% 100% no-repeat;
-  mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
+  /* Fade the stone niche into pure black on all four sides. */
+  mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 45%, #000e 64%, #0008 79%, #0002 92%, transparent 100%);
   opacity: 0;
-  transform: scale(.96);
-  transition: opacity 560ms ease 90ms, transform 720ms ease;
+  transition: opacity 1500ms cubic-bezier(.45, 0, .2, 1);
 }
 
 #product .focus-niche img {
@@ -125,7 +126,7 @@ html { scrollbar-gutter: stable; }
   line-height: 1.55;
   opacity: 0;
   transform: translateY(12px);
-  transition: opacity 490ms ease 170ms, transform 550ms ease 170ms;
+  transition: opacity 550ms ease, transform 650ms ease;
 }
 
 #product .product-info h2 { font-size: clamp(30px, 4vw, 54px); line-height: 1.1; margin: .3em 0; }
@@ -146,11 +147,13 @@ html { scrollbar-gutter: stable; }
 }
 
 #product.ready .focus-niche::before,
-#product.ready .product-info,
-#product.ready .close { opacity: 1; transform: none; }
+#product.arrived .product-info,
+#product.arrived .close { opacity: 1; transform: none; }
 
 #product.leaving .product-info,
 #product.leaving .focus-niche::before { transition-delay: 0ms; }
+#product.leaving .focus-niche::before { transition-duration: 1000ms; }
+#product.leaving .product-info { transition-duration: 200ms; }
 
 @media (max-width: 700px) {
   #product .product-layout { grid-template-columns: 1fr; align-content: start; gap: 22px; width: 86%; }
