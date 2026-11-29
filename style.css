@@ -70,13 +70,18 @@ html { scrollbar-gutter: stable; }
   overscroll-behavior: contain;
 }
 
-#product::backdrop {
-  background: rgba(0, 0, 0, 0);
-  transition: background 1500ms cubic-bezier(.45, 0, .2, 1);
-}
+#product::backdrop { background: transparent; backdrop-filter: none; }
 
-#product.ready::backdrop { background: #000; }
-#product.leaving::backdrop { transition-duration: 1000ms; }
+/* The black layer follows the exact same animation clock as the card. */
+#product .product-darkness {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+#product .product-layout { position: relative; z-index: 1; }
 
 #product .product-layout {
   min-height: 100%;
@@ -105,10 +110,12 @@ html { scrollbar-gutter: stable; }
   position: absolute;
   inset: 0;
   background: var(--niche-image) center / 100% 100% no-repeat;
-  /* Fade the stone niche into pure black on all four sides. */
-  mask-image: radial-gradient(ellipse closest-side at 50% 50%, #000 45%, #000e 64%, #0008 79%, #0002 92%, transparent 100%);
+  /* Independent edge fades preserve the rectangular stone opening, without a dark ring. */
+  mask-image: linear-gradient(to right, transparent 0%, #0003 3%, #000a 8%, #000 17%, #000 83%, #000a 92%, #0003 97%, transparent 100%),
+              linear-gradient(to bottom, transparent 0%, #0003 4%, #000a 10%, #000 20%, #000 80%, #000a 90%, #0003 96%, transparent 100%);
+  mask-composite: intersect;
   opacity: 0;
-  transition: opacity 1500ms cubic-bezier(.45, 0, .2, 1);
+  transition: opacity 1900ms cubic-bezier(.42, 0, .26, 1);
 }
 
 #product .focus-niche img {
