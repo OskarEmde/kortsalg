@@ -186,3 +186,9 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   #product .focus-niche { transition: none; }
 }
+
+/* Lift the hero title without changing the product camera layout. */
+.hero .intro { top: 9%; }
+@media (max-aspect-ratio: 4/3) {
+  .hero .intro { top: 9%; margin-top: 5vh; }
+}
